@@ -36,8 +36,10 @@ class LocalWhisper(Transcriber):
         if explicit:
             return explicit
         root = Path(__file__).resolve().parent.parent
-        env = os.environ.get("VODLOOM_MODELS")
-        base = Path(env) if env else (root / "models")
+        # models_dir 是「放模型的目录」，换 large/small 时不用改它；
+        # model_path 是「直接指定某一个模型目录」，设了就不再看 local_model。
+        base = self.cfg.get("models_dir") or os.environ.get("VODLOOM_MODELS")
+        base = Path(base) if base else (root / "models")
         return str(base / (self.cfg.get("local_model") or "large-v3-turbo"))
 
     def warmup(self) -> None:

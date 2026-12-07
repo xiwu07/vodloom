@@ -95,7 +95,13 @@ def main() -> int:
                  speech * 100.0 / max(total_end, 1), chars, len(rows)), ""]
     for k in sorted(buckets):
         seg = "".join(buckets[k])
-        seg = re.sub(r"\s+", "", seg)
+        # 只把换行/制表符归并成空格，再压掉多余空格。
+        # 原来的写法是 re.sub(r"\s+", "", seg) —— 把所有空白都删了。
+        # 纯中文素材那样更紧凑，但一遇到英文专名就会粘成 "HiUka"，
+        # 既难读，也会让「Hi + 昵称」这类词表规则匹配不上。
+        # 想要更紧凑的话，把这行换成 re.sub(r"\s+", "", seg) 即可。
+        seg = re.sub(r"[\r\n\t]+", " ", seg)
+        seg = re.sub(r" {2,}", " ", seg).strip()
         lines.append("- **[%s–%s]** %s" % (fmt_time(k), fmt_time(min(k + args.window, total_end)), seg))
     lines.append("")
 
