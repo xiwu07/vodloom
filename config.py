@@ -49,6 +49,9 @@ DEFAULTS = {
     },
     # 转写参数。换主播、换语言、换模型都改这里，不动代码。
     "asr": {
+        # 后端：local（本地 whisper）/ openai_http（任意 OpenAI 兼容接口）
+        # 也可以写 "你的模块:你的类名"，指向自己实现的后端。
+        "backend": "local",
         # large-v3-turbo（准，CPU 上 1–4 倍速）/ small（快一倍，中文会系统性漏内容）
         "local_model": "large-v3-turbo",
         "language": "zh",
@@ -56,11 +59,26 @@ DEFAULTS = {
         "prompt": "以下是普通话直播录音。用简体中文，保留语气词，不要润色。",
         # 专名靠它，每个窗口重注入。顿号或逗号分隔都行，例如：
         # "主播名、游戏名、常驻观众A、常驻观众B"
+        # 注意：openai_http 后端没有热词机制，专名只能塞进 prompt（限 224 token）。
         "hotwords": "",
         # 每片多少秒。默认 10 分钟：够短能随时中断，够长不至于切太碎。
+        # 用云端接口时注意文件上限（常见 25 MB），10 分钟 wav 约 19 MB。
         "piece_seconds": 600,
         # 模型目录。留空用项目下的 models/，也可以指向已有的模型缓存。
         "model_path": "",
+        # 本地后端的线程数。0 = 用默认（4）。实测 8 线程反而更慢，别乱调大。
+        "threads": 0,
+        # 云端后端。base_url 填到 /v1 为止，会自动接 /audio/transcriptions。
+        "http": {
+            "base_url": "",
+            "url": "",
+            "model": "whisper-large-v3-turbo",
+            # key 只从环境变量读，不写进 config.json
+            "api_key_env": "VODLOOM_ASR_KEY",
+            "timeout": 900,
+            # 有的服务不认 timestamp_granularities，会 400，关掉即可
+            "request_timestamps": True,
+        },
     },
     # 分类判据。默认按画面尺寸二分，不依赖标题。
     "classify": {

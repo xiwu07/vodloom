@@ -58,6 +58,10 @@ classify.py               发现 + 分类 + has_transcript
 fetch_pages.py            分 P 表 → pages.json
 fetch_audio.py            音频下载（按 Range 校验，防截断）
 advance.py                转写主循环，切片续跑
+transcribers/             转写后端接口
+  base.py                 Transcriber 契约 + get_transcriber() 工厂
+  local.py                faster-whisper（本地 CPU）
+  openai_http.py          任意 OpenAI 兼容接口
 50_condense.py            逐句稿 → 60 秒粗读稿
 cloud_clean.py            云端粗稿的文本清洗
 cloud_split.py            长文按 300 秒切句（粗稿用）
@@ -118,6 +122,63 @@ web/base.css              四张页面共用样式
 **规则怎么攒**：错写唯一、不会撞正常词的放 `RULES`；错写本身是常用词的放
 `CONTEXTUAL`，并写清「只在什么槽位里才改」。绝不全局替换一个同时是常用词的错写——
 那等于批量制造错误。两个文件的注释里有完整判据。
+
+## 换转写后端：这一层是接口，不是绑定
+
+转写慢是这套东西最容易劝退人的地方。本地 CPU 跑 whisper，3 小时素材要一两个小时——
+这是物理限制，改代码没用。**要快就换后端，`advance.py` 不用动一行。**
+
+内置两个：
+
+| 后端 | 速度 | 成本 | 时间码 | 热词 |
+|---|---|---|---|---|
+| `local`（默认） | 1–4 倍速 | 电费 | 逐句精确 | 支持 |
+| `openai_http` | 取决于服务商 | 按量 | 看对方返不返 | 不支持 |
+
+`openai_http` 不是一家厂商，是**任何 OpenAI 兼容的 `/audio/transcriptions` 接口**。
+Groq、OpenAI、硅基流动，以及一批国内服务都是这个形状，差别只在地址和模型名：
+
+```json
+"asr": {
+  "backend": "openai_http",
+  "http": {
+    "base_url": "https://api.groq.com/openai/v1",
+    "model": "whisper-large-v3-turbo",
+    "api_key_env": "VODLOOM_ASR_KEY"
+  }
+}
+```
+
+key 只从环境变量读，不写进 `config.json`——那份文件常被发给别人排查问题。
+
+### 接口契约
+
+想接自己的服务，只需要满足一个函数：
+
+```python
+class MyBackend(Transcriber):
+    name = "my_backend"
+    granularity = "segment"      # 或 "chunk"
+    supports_hotwords = False
+
+    def transcribe(self, wav, duration) -> list[dict]:
+        # 返回 [{"start": 0.0, "end": 3.4, "text": "..."}, ...]
+        # start/end 是**这段音频内**的相对秒，不是整期累计秒
+        ...
+```
+
+放在项目里任意位置，然后 `"backend": "my_module:MyBackend"`。不用改 `advance.py`。
+
+三条约定，违反会让上层静默出错：
+
+1. **时间戳是片段内的相对秒**。累计由 `advance.py` 按切片偏移加，后端不要自己加。
+2. **不做繁简转换、不做词表纠正**。那是管线层的事；放在后端里会导致换个后端同一个词改法不一样。
+3. **能力不一致要如实声明**。`granularity = "chunk"` 表示「只有整段文本、时间是按字数估的」，
+   上层据此在页面上标「时间为估算」。假装能给精确时间码，比明说精度不够更坏。
+
+实测参考：Groq 跑 `whisper-large-v3-turbo` 标称 216 倍速、$0.04/小时，
+3 小时素材约 0.9 元，返回 segment 级时间戳。但**中国大陆网络可达性未经实测**，
+且音频要出境——处理私人素材前先看合规要求。
 
 ## 几个判断，能省不少时间
 

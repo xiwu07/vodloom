@@ -13,12 +13,22 @@
     "cookie": ""
   },
   "asr": {
+    "backend": "local",
     "local_model": "large-v3-turbo",
     "language": "zh",
     "prompt": "以下是普通话直播录音。用简体中文，保留语气词，不要润色。",
     "hotwords": "",
     "piece_seconds": 600,
-    "model_path": ""
+    "model_path": "",
+    "threads": 0,
+    "http": {
+      "base_url": "",
+      "url": "",
+      "model": "whisper-large-v3-turbo",
+      "api_key_env": "VODLOOM_ASR_KEY",
+      "timeout": 900,
+      "request_timestamps": true
+    }
   },
   "classify": {
     "game_words": []

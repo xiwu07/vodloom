@@ -34,10 +34,8 @@ def _asr_cfg() -> dict:
 
 
 _ASR = _asr_cfg()
-MODEL_NAME = (_ASR.get("local_model") or "large-v3-turbo").strip()
-_cfg_path = (_ASR.get("model_path") or "").strip()
-MODEL_PATH = _cfg_path or str(MODELS / MODEL_NAME)
-ASR_LANG = (_ASR.get("language") or "zh").strip()
+# 模型路径、语言、热词现在都由后端自己从 _ASR 里读（见 transcribers/）。
+# 这里只管把配置传下去，不再假设后端一定跑本地模型。
 TRANS = ROOT / "transcripts"
 DOCS = ROOT / "docs"
 TMP = ROOT / "work_audio"
@@ -188,18 +186,8 @@ def cut_piece(wav: Path, dst: Path, i: int):
     ff("-ss", i * PIECE, "-t", PIECE, "-i", wav, "-c", "copy", dst)
 
 
-def transcribe_piece(model, w: Path) -> list:
-    segs, _ = model.transcribe(str(w), language=ASR_LANG, beam_size=1, vad_filter=True,
-                               # max_speech_duration_s 必须设：不设的话遇到持续人声或
-                               # 背景音乐，VAD 会整片当一段一直解码，单片能跑十几小时。
-                               vad_parameters=dict(min_silence_duration_ms=500,
-                                                   max_speech_duration_s=30,
-                                                   threshold=0.5),
-                               condition_on_previous_text=False,
-                               hotwords=HOTWORDS,        # 每窗口重注入，专名靠它
-                               initial_prompt=PROMPT)    # 仅首窗口，只放风格指令
-    return [{"start": round(s.start, 2), "end": round(s.end, 2), "text": CC.convert(s.text.strip())}
-            for s in segs]
+# 转写本身在 transcribers/ 里：local.py 跑 faster-whisper，
+# openai_http.py 调任意 OpenAI 兼容接口。这个脚本只负责切片、续跑、落盘。
 
 
 def merge_all(rows, out_prefix: Path):
@@ -250,8 +238,9 @@ def main():
                if lo <= e["no"] <= hi]
         eps.sort(key=lambda e: e["no"])
 
-    from faster_whisper import WhisperModel
-    model = None
+    from transcribers import get_transcriber
+    tr = get_transcriber(_ASR)
+    _chunk_mode = False          # 后端只有整段文本时置位，落盘时记一笔
 
     for e in eps:
         try:
@@ -293,16 +282,11 @@ def main():
                             print("  时间到，P%d 还剩 %d 片" % (pg["page"], len(pieces) - i), flush=True)
                             print("本次用时 %.1f 分钟，下次接着跑" % ((time.time() - t_start) / 60), flush=True)
                             sys.exit(0)
-                        if model is None:
-                            # 默认 4 线程。11-27 试过 8：同一条（11-20，5P/6.8h）
-                            # 从 0.5-0.7 倍速掉到 0.4，内存带宽和磁盘被 8 个线程一起抢，
-                            # 反而更慢。12 核用不完不等于该开满，这条别再改回去。
-                            _threads = int(os.environ.get("ASR_THREADS") or 4)
-                            model = WhisperModel(MODEL_PATH, device="cpu",
-                                                 compute_type="int8", cpu_threads=_threads)
                         cut_piece(wav, pw, i)
                         t0 = time.time()
-                        segs = transcribe_piece(model, pw)
+                        segs = tr.transcribe(pw, PIECE)
+                        if getattr(tr, "granularity", "segment") == "chunk":
+                            _chunk_mode = True
                         tmp = pj.with_suffix(".tmp")
                         tmp.write_text(json.dumps(segs, ensure_ascii=False), encoding="utf-8")
                         tmp.replace(pj)          # 原子替换，避免被强杀时写成半截 JSON
@@ -321,6 +305,12 @@ def main():
 
             if rows:
                 merge_all(rows, out_prefix)
+                # 后端只返回整段文本时，句子的 start/end 是按字数比例估的。
+                # 留一个标记文件，页面生成时据此标「时间为估算」——
+                # 不标的话，用户会以为点句子能精确跳转，实际差几十秒。
+                if _chunk_mode:
+                    out_prefix.with_suffix(".chunk").write_text(
+                        getattr(tr, "name", "unknown"), encoding="utf-8")
             if not done_all:
                 continue
 
