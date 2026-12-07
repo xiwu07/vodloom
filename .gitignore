@@ -1,0 +1,40 @@
+# ── 实例配置与密钥：绝对不进仓库 ──────────────────────────────────
+config.json
+.cloud_key
+.sf_key
+
+# ── 跑出来的数据：都是别人的内容，不该跟着代码走 ──────────────────
+episodes.json
+classify.json
+pages.json
+pending_queue.json
+all_videos.json
+video_meta.json
+分类清单.md
+
+transcripts/
+shots/
+faces/
+data/
+docs/
+summaries/
+watch/
+logs/
+work_audio/
+_quarantine/
+models/
+bin/
+
+# 生成出来的页面（由 make_*.py 重新生成）
+*.html
+dist/
+*.zip
+
+# ── 环境与缓存 ────────────────────────────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.pyc
+.state.json
+.DS_Store
+Thumbs.db

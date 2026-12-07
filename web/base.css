@@ -1,0 +1,441 @@
+/* 共用设计层：四个静态页面都引这一份。
+ *
+ * 为什么不做组件库：这套页面的复杂度在数据，不在 UI。四个页面一共只有
+ * 列表、卡片、徽标、按钮、灯箱、抽屉六种东西，引 React + shadcn 会带来
+ * 一条必须插进「转写完自动刷新」链里的构建步骤，收益抵不上风险。
+ * 所以这里只做一件事——把设计语言收敛到一处，页面各自的特殊样式仍留在
+ * 各自生成器里，不强行抽组件。
+ *
+ * 加载顺序：base.css 在页面内联样式之前引入，内联样式负责页面特有的部分；
+ * 需要覆盖内联样式的响应式规则放在本文件末尾，并在选择器上带 [data-page]，
+ * 保证只作用于对应页面。
+ */
+
+:root {
+  /* 色板：暖纸底 + 近黑字，链接用偏冷的蓝，避免整页发黄 */
+  --paper: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #faf9f7;
+  --surface-3: #f2f0eb;
+  --ink: #1d1d1f;
+  --ink-2: #33333a;
+  --ink-3: #55555a;
+  --muted: #8a8a8f;
+  --muted-2: #a5a39c;
+  --faint: #b3b1ab;
+  --line: #e6e4de;
+  --line-2: #eceae5;
+  --line-3: #f2f0eb;
+  --link: #0b6bcb;
+  --link-bg: #e8f1fc;
+  --link-line: #bcd4ee;
+  --accent: #8a4b12;
+  --warn-bg: #fdf3e7;
+  --warn-line: #f0d9bd;
+  --danger: #8a3b2e;
+  --danger-bg: #fdf3f1;
+  --ok: #2f6b3a;
+  --ok-bg: #eef7f0;
+  --ok-line: #cfe6d5;
+  --mark-bg: #ffe9a8;   /* 检索命中高亮 */
+
+  /* 圆角：三级够用 */
+  --r-sm: 7px;
+  --r-md: 11px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* 阴影：只留两层，避免页面上出现七八种不同程度的灰 */
+  --sh-1: 0 1px 2px rgba(29, 29, 31, .04);
+  --sh-2: 0 6px 20px rgba(29, 29, 31, .07);
+
+  /* 节奏：8 的倍数，间距不再随手写 11px / 13px */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 44px;
+
+  /* 字号 */
+  --f-xs: 11px;
+  --f-sm: 12px;
+  --f-md: 13px;
+  --f-base: 14px;
+  --f-lg: 15px;
+  --f-xl: 21px;
+  --f-2xl: 27px;
+
+  --font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease: cubic-bezier(.2, .6, .3, 1);
+}
+
+/* ── 基线 ───────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--f-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img { max-width: 100%; }
+
+a { color: var(--link); }
+
+/* 键盘可达性：只给键盘焦点画环，鼠标点不画，避免页面到处是蓝框 */
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* 屏幕阅读器可见、视觉隐藏 —— 图标按钮必须有这个，否则只剩一个「×」 */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 跳到主内容：Tab 第一下就能跳过统计卡和检索框 */
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 999;
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 0 0 var(--r-md) 0;
+  font-size: var(--f-md);
+  text-decoration: none;
+}
+.skip:focus { left: 0; }
+
+/* ── 顶栏：四个页面统一 ─────────────────────────────────────── */
+.topnav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 10px 20px;
+  /* 0.88 不透明度只剩 12% 透过，压着浅色表格时等于实底、压着缩略图时才隐约透出一点，
+     于是「毛玻璃一会有一会没有」。降到 .70 并加大模糊，任何背景都有稳定的雾面。 */
+  background: rgba(250, 249, 246, .70);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  /* Chrome 下 sticky + backdrop-filter 有个老问题：滚动中元素反复重建合成层，
+     模糊会间歇性失效（"一会有一会没有"的另一半原因）。提前提升成独立层就稳定了。 */
+  will-change: transform;
+  border-bottom: 1px solid var(--line);
+}
+.topnav .brand {
+  font-size: var(--f-md);
+  font-weight: 600;
+  letter-spacing: -.2px;
+  color: var(--ink);
+  text-decoration: none;
+  margin-right: var(--s-2);
+  white-space: nowrap;
+}
+.topnav .brand span { color: var(--muted); font-weight: 400; }
+.topnav nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topnav nav::-webkit-scrollbar { display: none; }
+.topnav nav a {
+  padding: 6px 11px;
+  border-radius: var(--r-pill);
+  font-size: var(--f-md);
+  color: var(--ink-3);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .15s var(--ease), color .15s var(--ease);
+}
+.topnav nav a:hover { background: var(--surface-3); color: var(--ink); }
+.topnav nav a[aria-current="page"] { background: var(--ink); color: #fff; }
+/* 子页（逐句对照）挂在「期次索引」下面：标出位置，但不抢当前页的实心底。 */
+.topnav nav a[aria-current="true"] { background: var(--surface-3); color: var(--ink); }
+
+/* 对照页整页锁 100vh（body overflow:hidden），顶栏高度必须是定值，
+   否则 main 的 calc(100vh - 54px - 45px) 会和实际高度差几个像素、底部按钮被切掉。 */
+[data-page="watch"] .topnav { height: 45px; padding-top: 0; padding-bottom: 0; }
+
+/* ── 统计卡：三张页面顶部都有一排「数字 + 标签」 ─────────────────
+   原先各写一套：索引页 gap 12 / 圆角 12 / 字号 21 / padding 12-18，
+   清单页 gap 10 / 圆角 11 / 字号 20 / padding 11-16，双轨页干脆换成
+   一行式 chip（字号 17 / padding 9-14 / 圆角 10）。同样是「数字 + 标签」，
+   三种尺寸，切页时那排数字会轻微跳一下。收到这里，以后只改一处。   */
+.stats { display: flex; gap: 11px; flex-wrap: wrap; margin: 20px 0 18px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 12px 17px;
+  min-width: 104px;
+}
+.card .k { font-size: 21px; font-weight: 600; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.card .l { font-size: var(--f-sm); color: var(--muted); margin-top: 3px; }
+
+/* ── 通用状态块：加载 / 空 / 错误，三处口径一致 ───────────────── */
+.state {
+  padding: 26px 18px;
+  text-align: center;
+  font-size: var(--f-md);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.state.err { color: var(--danger); background: var(--danger-bg); border-color: #f0d5cf; }
+.state .hint { color: var(--muted-2); font-size: var(--f-sm); }
+.state.loading::before {
+  content: "";
+  display: inline-block;
+  width: 12px; height: 12px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid var(--line);
+  border-top-color: var(--muted);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 尊重系统的「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── 页脚：一句来源说明 + 两个元信息入口 ────────────────────────
+ * 不放导航（顶栏已经有一份），也不放版权声明——那是模板话术。
+ * 「意见箱 / 源码」是动作不是视图，所以放页脚、不进顶栏第三/四位。 */
+.pfoot {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: var(--f-sm);
+  color: var(--muted-2);
+}
+.pfoot .grow { flex: 1 1 20px; }
+.pfoot .note { max-width: 62ch; line-height: 1.7; }
+.pfoot .linkbtn {
+  font: inherit;
+  color: var(--ink-3);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pfoot .linkbtn:hover { color: var(--link); text-decoration: underline; }
+
+/* ── 意见箱 ─────────────────────────────────────────────────────
+ * 一个输入框就是全部。不写「请描述你遇到的问题」这类导语，
+ * placeholder 已经把话说完。 */
+.fbx { position: fixed; inset: 0; z-index: 120; display: flex; align-items: center;
+      justify-content: center; padding: 20px; }
+.fbx[hidden] { display: none; }
+.fbx-mask { position: absolute; inset: 0; background: rgba(30, 27, 22, .42);
+           backdrop-filter: blur(2px); }
+.fbx-panel {
+  position: relative;
+  width: min(520px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 18px 50px rgba(30, 27, 22, .18);
+}
+.fbx-x { position: absolute; top: 8px; right: 10px; width: 28px; height: 28px;
+          border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1;
+          cursor: pointer; border-radius: var(--r-sm); }
+.fbx-x:hover { background: var(--surface-3); color: var(--ink); }
+.fbx-kinds { display: flex; gap: 6px; }
+.fbx-kinds input { position: absolute; opacity: 0; pointer-events: none; }
+.fbx-kinds span {
+  display: inline-block; padding: 5px 13px; border-radius: var(--r-pill);
+  border: 1px solid var(--line); font-size: var(--f-sm); color: var(--ink-3); cursor: pointer;
+}
+.fbx-kinds input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.fbx-kinds input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 1px; }
+.fbx-panel textarea, .fbx-panel input[type="text"], .fbx-panel input:not([type]) {
+  font: inherit; width: 100%; padding: 10px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  resize: vertical; line-height: 1.7;
+}
+.fbx-panel textarea:focus, .fbx-panel input:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.fbx-act { display: flex; align-items: center; gap: 12px; }
+.fbx-act .fbx-state { flex: 1; font-size: var(--f-sm); color: var(--muted); }
+.fbx-act button {
+  font: inherit; font-size: var(--f-md); padding: 8px 22px; border-radius: var(--r-pill);
+  border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer;
+}
+.fbx-act button:hover { background: #333; }
+
+/* ── 移动端 / 平板：把表格摊成卡片 ─────────────────────────────
+ * 375px 下主索引原本横向溢出 323px，根因是六列的 table 不会折行。
+ * 窄屏下改成「一行一期 = 一张卡」，靠 tr 上的 data-no / data-date 补回
+ * 被隐藏的期号与日期，不用在 JS 里重排。
+ *
+ * 断点从 720 提到 820：iPad 竖屏是 768，落在 720 之上就会拿到桌面布局，
+ * 表格行只有 19px 高、触控目标达不到 WCAG 2.5.8 的 24px（实测 107/179 不达标）。
+ */
+@media (max-width: 820px) {
+  [data-page="index"] .wrap { padding: 20px 14px 64px; }
+  [data-page="index"] h1 { font-size: 22px; }
+  [data-page="index"] header .sub { font-size: 13px; }
+
+  [data-page="index"] table { display: block; background: transparent; border: 0; border-radius: 0; }
+  [data-page="index"] thead { display: none; }
+  [data-page="index"] tbody { display: block; }
+
+  [data-page="index"] tr.month-row { display: block; }
+  [data-page="index"] tr.month-row td {
+    display: block; background: transparent; border: 0; padding: 0;
+    margin: 22px 0 8px; font-size: var(--f-md);
+  }
+
+  [data-page="index"] tr.ep {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    padding: var(--s-3);
+    margin-bottom: 10px;
+  }
+  [data-page="index"] tr.ep::before {
+    content: "第 " attr(data-no) " 期 · " attr(data-date);
+    display: block;
+    font-size: var(--f-sm);
+    color: var(--muted);
+    margin-bottom: var(--s-2);
+    font-variant-numeric: tabular-nums;
+  }
+  /* 其他投稿没有期次，硬套模板会印出「第  期」——这一档只留日期 */
+  [data-page="index"] tr.ep[data-scope="other"]::before {
+    content: attr(data-date);
+  }
+  [data-page="index"] tr.ep:hover td { background: transparent; }
+  [data-page="index"] tr.ep.hit { background: #fffaf0; border-color: #ecdfb8; }
+
+  [data-page="index"] td { display: block; border: 0; padding: 0; }
+  [data-page="index"] td.no,
+  [data-page="index"] td.date { display: none; }
+
+  [data-page="index"] td.shot { margin-bottom: var(--s-2); }
+  [data-page="index"] td.shot .faces { gap: 5px; }
+  [data-page="index"] td.shot .faces img { width: 86px; height: 132px; }
+  [data-page="index"] td.shot .faces.empty { width: 100%; height: 84px; }
+
+  [data-page="index"] td.title { font-size: var(--f-lg); line-height: 1.5; }
+  [data-page="index"] .kind, [data-page="index"] .wt { margin-left: 0; margin-right: 6px; margin-top: 6px; }
+
+  [data-page="index"] td.src {
+    margin-top: var(--s-3);
+    display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap;
+  }
+  [data-page="index"] td.src a { font-size: var(--f-base); padding: 6px 0; }
+  /* 这一行是 flex，BV 放在链接后面会被当成第三个链接挤在同一行。
+     强制换行，让它退回「副标题」的位置。 */
+  [data-page="index"] td.src .bvid {
+    flex-basis: 100%; font-size: var(--f-xs); color: var(--faint); margin-top: -4px;
+  }
+  /* 桌面端 .act 是定宽 104px + 右对齐，用来跟表头对齐。摊成卡片后
+     那个 104px 还留着，按钮就被困在左边一小块里看着像居中。 */
+  [data-page="index"] td.act { margin-top: var(--s-2); width: auto; text-align: left; }
+  /* 卡片左上已经印了「第 01 期 · 2026-05-27」，标题尾巴上那个日期是同一个，删掉 */
+  [data-page="index"] .td { display: none; }
+
+  /* 移动端把可点区域撑到 40px 以上，手指才点得准 */
+  [data-page="index"] .wt,
+  [data-page="index"] .save,
+  [data-page="index"] .mi { min-height: 36px; display: inline-flex; align-items: center; }
+  [data-page="index"] .item .ops { gap: var(--s-4); flex-wrap: wrap; }
+  [data-page="index"] .item .ops a { padding: 6px 0; font-size: var(--f-base); }
+
+  /* ── 全量清单：同样是表格改卡片 ── */
+  [data-page="catalog"] .wrap { padding: 20px 14px 64px; }
+  [data-page="catalog"] h1 { font-size: 22px; }
+  [data-page="catalog"] table { display: block; background: transparent; border: 0; }
+  [data-page="catalog"] thead { display: none; }
+  [data-page="catalog"] tbody { display: block; }
+  [data-page="catalog"] tr {
+    display: block; background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-md);
+    padding: var(--s-3); margin-bottom: 10px;
+  }
+  [data-page="catalog"] td { display: block; border: 0; padding: 0; }
+  [data-page="catalog"] td.d { font-size: var(--f-sm); color: var(--muted); margin-bottom: var(--s-1); }
+  /* 桌面端窄列里「第 68 期」要换行，卡片里不用——省掉一行，175 张卡就省 175 行 */
+  [data-page="catalog"] td.d .no { display: inline; font-size: var(--f-xs); margin-left: 6px; }
+  [data-page="catalog"] td.t .tt { font-size: var(--f-lg); line-height: 1.5; }
+  [data-page="catalog"] td.t .meta { margin-top: 4px; }
+  [data-page="catalog"] td.k { margin-top: var(--s-2); }
+  [data-page="catalog"] td.l { margin-top: 6px; }
+  [data-page="catalog"] td.s { margin-top: var(--s-2); display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+  [data-page="catalog"] td.s a { font-size: var(--f-base); padding: 6px 0; }
+  [data-page="catalog"] .filt { flex-wrap: wrap; gap: 6px; }
+  [data-page="catalog"] .filt button { min-height: 38px; padding: 0 16px; font-size: var(--f-base); }
+
+  /* ── 双轨总览：网格收成一列 ── */
+  [data-page="site"] .wrap { padding: 18px 14px 64px; }
+  [data-page="site"] .grid { grid-template-columns: 1fr !important; }
+  /* 卡片里那三个文字链接原本只有 19px 高，手指点不准；撑到 24px 不多占版面 */
+  [data-page="site"] .acts a,
+  [data-page="site"] .hit .meta a {
+    display: inline-flex; align-items: center; min-height: 24px; padding: 2px 0;
+  }
+  [data-page="site"] .acts { gap: var(--s-4); flex-wrap: wrap; }
+
+  /* 对照页不跟着提到 820：它整页锁 100vh，顶栏一折行，
+     main 的 calc(100vh - 54px - 45px) 就对不上、底部按钮被切。
+     768 平板下双栏仍然放得下，保持 45px 定高。 */
+  .topnav { padding: 8px 12px; }
+  .topnav .brand { font-size: var(--f-sm); min-height: 36px; display: inline-flex; align-items: center; }
+  .topnav nav a { padding: 7px 10px; min-height: 36px; display: inline-flex; align-items: center; }
+}
+
+/* 手机上统计卡会排成「3 + 1」——最后那个孤零零挂在第二行，比缺一个还难看。
+   520 以下强制两列，四个数字正好摆成 2×2。 */
+@media (max-width: 520px) {
+  .stats { gap: 8px; }
+  .card { flex: 1 1 calc(50% - 4px); min-width: 0; padding: 11px 14px; }
+  .card .k { font-size: 19px; }
+}
+
+@media (max-width: 720px) {
+  /* ── 对照页：整页锁高解除，顶栏与信息条都允许折行 ── */
+  [data-page="watch"] .topnav { height: auto; padding: 8px 12px; }
+  [data-page="watch"] .top { height: auto; padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+  [data-page="watch"] .top .meta { white-space: normal; font-size: var(--f-sm); line-height: 1.5; }
+  [data-page="watch"] .top .out { padding: 6px 12px; }
+  [data-page="watch"] .seg { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+}

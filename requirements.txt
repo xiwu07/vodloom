@@ -1,0 +1,17 @@
+# 转写引擎。CPU 上装默认版即可，别装 CUDA 版——一路依赖会翻三倍。
+faster-whisper>=1.0.0
+
+# 繁转简。whisper 的中文输出会混繁体（唱歌、语气词尤其明显），
+# 不转的话同一个词在稿子里会出现两种写法，后面搜不到、也没法统计。
+opencc>=1.1.0
+
+# 请求 B 站接口。urllib 也能做，但 wbi 签名那段的 header 处理用 requests 少一半代码。
+requests>=2.28
+
+# 可选：只有要用 80_docx.py 输出 Word 时才装。
+# 不装不影响 txt / srt / 粗读稿 / 四个页面。
+# python-docx>=1.1.0
+# Pillow>=10.0.0
+
+# 可选：只有走抖音图文/视频直链时才需要（见 sources/douyin.py 说明）
+# yt-dlp>=2024.1.1
