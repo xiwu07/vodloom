@@ -56,8 +56,10 @@ class LocalWhisper(Transcriber):
 
         # 默认 4 线程。实测 8 线程反而更慢：内存带宽和磁盘被一起抢，
         # 同一条素材从 0.5–0.7 倍速掉到 0.4。核多不等于该开满。
+        # cpu_threads 是旧键名，留着是为了老 config.json 不用改。
         threads = int(os.environ.get("ASR_THREADS")
-                      or self.cfg.get("threads") or 4)
+                      or self.cfg.get("threads")
+                      or self.cfg.get("cpu_threads") or 4)
         self._model = WhisperModel(path, device="cpu", compute_type="int8",
                                    cpu_threads=threads)
         self._model_path = path

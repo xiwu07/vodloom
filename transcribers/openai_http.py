@@ -104,7 +104,9 @@ class OpenAICompatibleHTTP(Transcriber):
     def _post(self, wav: Path, duration: float) -> dict:
         boundary = "----vodloom" + uuid.uuid4().hex
         fields = [
-            ("model", (self.http.get("model") or "whisper-large-v3-turbo").strip()),
+            # cloud_model 是旧键名，保留兼容：老 config.json 不用改也能跑
+            ("model", (self.http.get("model") or self.cfg.get("cloud_model")
+                       or "whisper-large-v3-turbo").strip()),
             ("response_format", "verbose_json"),
             ("language", (self.cfg.get("language") or "zh").strip()),
         ]
