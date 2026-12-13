@@ -493,7 +493,7 @@ if __name__ == "__main__":
             except Exception:
                 pass
         for label, key in (("主索引", "index"), ("全量清单", "catalog"),
-                           ("双轨总览", "site"), ("项目源码", "source")):
+                           ("双轨总览", "site")):
             print("%s：http://127.0.0.1:%d/%s"
                   % (label, PORT, urllib.parse.quote(CFG["files"][key])), flush=True)
         httpd.serve_forever()

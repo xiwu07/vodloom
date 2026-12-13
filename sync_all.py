@@ -29,7 +29,6 @@ STEPS = [
     ("全量清单", ["make_catalog.py"]),
     ("双轨总览", ["make_site.py"]),
     ("逐句对照页", ["make_watch.py", "--all"]),
-    ("源码页与源码包", ["make_source.py"]),
 ]
 
 

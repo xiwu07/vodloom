@@ -14,14 +14,15 @@ from config import CFG, full_title
 ROOT = Path(__file__).resolve().parent
 FILES = CFG["files"]
 
-# (key, 文件名, 顶栏文字)。顺序就是顶栏顺序：三个数据视图在前，看板跟着，
-# 源码在最后。board 用 .get 兜一层：万一哪份 config 没有这个键，前四页不该跟着崩。
+# (key, 文件名, 顶栏文字)。顺序就是顶栏顺序。
+# 这里没有「源码页」：那一页列的是本机磁盘上的代码路径与实例配置，
+# 只对项目作者有用，放到别人跑出来的站点上是多余的。
+# board 用 .get 兜一层：万一哪份 config 没有这个键，其余页面不该跟着崩。
 NAV = [
     ("index", FILES["index"], "期次索引"),
     ("catalog", FILES["catalog"], "全量清单"),
     ("site", FILES["site"], "双轨总览"),
     ("board", FILES.get("board", "任务看板.html"), "任务看板"),
-    ("source", FILES["source"], "源码"),
 ]
 
 DESC = ("%s 的「%s」系列直播回放：自动配对转写、按画面尺寸区分聊天/游戏、逐句对照可跳原片。"

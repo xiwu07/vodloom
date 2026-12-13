@@ -79,7 +79,6 @@ make_site.py              双轨总览页
 make_catalog.py           全量清单页
 make_watch.py             逐期对照页（点句跳原片）
 make_side_by_side.py      双轨对照页
-make_source.py            源码页 + 打包
 weblib.py                 页面共用组件
 serve_site.py             本地服务（含改字、重建、意见箱接口）
 serve_player.py           本地播放器（B站 iframe 被拦时的退路）

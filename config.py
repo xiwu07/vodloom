@@ -90,7 +90,6 @@ DEFAULTS = {
         "catalog": "全量清单.html",
         "site": "双轨总览.html",
         "board": "任务看板.html",
-        "source": "项目源码.html",
     },
 }
 
